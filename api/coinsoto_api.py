@@ -14,6 +14,8 @@ def cs_fetch(path: str, data_selector: str, col_name: str):
     data_x = data['timeList']
     data_y = data[data_selector]
 
+    # Coinank can return several points on one UTC day. Keep the last
+    # non-null value so the daily Bitcoin frame does not multiply on join.
     return (
         pl
         .DataFrame({
@@ -28,5 +30,9 @@ def cs_fetch(path: str, data_selector: str, col_name: str):
                 .dt.replace_time_zone('UTC')
             )
         )
-        .select('Date', col_name)
+        .sort('Date')
+        .with_columns(Date=pl.col('Date').dt.truncate('1d'))
+        .group_by('Date', maintain_order=True)
+        .agg(pl.col(col_name).drop_nulls().last())
+        .sort('Date')
     )
